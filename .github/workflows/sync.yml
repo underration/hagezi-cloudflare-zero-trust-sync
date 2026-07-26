@@ -1,0 +1,67 @@
+name: Sync HaGeZi Light to Cloudflare Zero Trust
+
+on:
+  schedule:
+    # 03:17 JST every day. A non-round minute reduces scheduler congestion.
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply changes to Cloudflare (off = dry run)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hagezi-cloudflare-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Test and sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_LABEL: ${{ vars.CLOUDFLARE_ACCOUNT_LABEL || 'Cloudflare account' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      APPLY_CHANGES: ${{ github.event_name == 'schedule' || inputs.apply }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Verify required secrets
+        shell: bash
+        run: |
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Repository secret CLOUDFLARE_ACCOUNT_ID is not configured."
+            exit 1
+          fi
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN is not configured."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Sync HaGeZi Light
+        shell: bash
+        run: |
+          if [[ "$APPLY_CHANGES" == "true" ]]; then
+            npm run sync:apply
+          else
+            npm run sync
+          fi

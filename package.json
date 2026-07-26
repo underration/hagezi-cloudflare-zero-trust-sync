@@ -1,0 +1,14 @@
+{
+  "name": "hagezi-cf-zero-trust-sync",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sync": "node --env-file-if-exists=.env src/cli.mjs",
+    "sync:apply": "node --env-file-if-exists=.env src/cli.mjs --apply",
+    "test": "node --test"
+  }
+}
